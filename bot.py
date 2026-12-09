@@ -56,12 +56,18 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Hai! Tanya saya apa-apa.")
 
 
+async def reset(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.chat_data.pop("chat", None)
+    await update.message.reply_text("Okey, kita mula topik baru.")
+
+
 async def reply(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
-        res = await client.aio.models.generate_content(
-            model=MODEL,
-            contents=update.message.text,
-        )
+        chat = context.chat_data.get("chat")
+        if chat is None:
+            chat = client.aio.chats.create(model=MODEL)
+            context.chat_data["chat"] = chat
+        res = await chat.send_message(update.message.text)
         text = res.text or "Maaf, tiada jawapan."
     except Exception as e:
         print("Gemini error:", e)
@@ -73,5 +79,6 @@ if __name__ == "__main__":
     Thread(target=run_web, daemon=True).start()
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("reset", reset))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, reply))
     app.run_polling()
